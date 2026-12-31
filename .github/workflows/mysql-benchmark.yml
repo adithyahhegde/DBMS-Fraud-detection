@@ -38,7 +38,8 @@ jobs:
             git lfs install
             GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 https://github.com/IBM/TabFormer ibm-tabformer
             (cd ibm-tabformer && git lfs pull --include="data/credit_card/**")
-            SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tgz' -print -quit
+            SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tgz' -print -quit)"
+            if [ -z "$SOURCE_TGZ" ]; then SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tar.gz' -print -quit)"; fi
             if [ -z "$SOURCE_TGZ" ]; then
               SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tar.gz' -print -quit)"
             fi)"
