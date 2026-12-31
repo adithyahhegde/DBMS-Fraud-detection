@@ -71,3 +71,8 @@ Dataset access note: https://github.com/IBM/TabFormer/tree/main/data/credit_card
 Original paper: Padhi et al. (2021), *Tabular Transformers for Modeling Multivariate Time Series*, ICASSP 2021, DOI: 10.1109/ICASSP39728.2021.9414142.
 
 Benchmark harness added in the `research/mysql-benchmark` branch. The workflow is also registered on the default branch so pushes to the research branch can execute it.
+
+
+## Verified comparative results
+
+The corrected comparative benchmark completed in two workflow executions. The run-level percentile ranges, execution-plan observations, loading and batch-insert throughput, storage measurements, and limitations are documented in [results/verified_benchmark_summary.md](results/verified_benchmark_summary.md). See [workflow run 17](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions/runs/52926313658) and [workflow run 19](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions/runs/52931992712) for the original artifacts.
