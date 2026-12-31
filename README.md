@@ -58,3 +58,6 @@ The current workflow uses ten measured repetitions per workload after a warm-up.
 IBM TabFormer repository: https://github.com/IBM/TabFormer  
 Dataset access note: https://github.com/IBM/TabFormer/tree/main/data/credit_card  
 Original paper: Padhi et al. (2021), *Tabular Transformers for Modeling Multivariate Time Series*, ICASSP 2021, DOI: 10.1109/ICASSP39728.2021.9414142.
+
+
+Benchmark harness added in the `research/mysql-benchmark` branch. The workflow is also registered on the default branch so pushes to the research branch can execute it.
