@@ -35,7 +35,7 @@ CREATE TABLE transactions_indexed (
   error_code VARCHAR(512) NULL,
   is_fraud TINYINT UNSIGNED NULL,
   PRIMARY KEY (source_row_no, txn_timestamp),
-  KEY idx_card_time (card_id, txn_timestamp)
+  KEY idx_user_card_time (user_id, card_id, txn_timestamp)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE transactions_partitioned (
@@ -105,7 +105,7 @@ CREATE TABLE transactions_combined (
   error_code VARCHAR(512) NULL,
   is_fraud TINYINT UNSIGNED NULL,
   PRIMARY KEY (source_row_no, txn_timestamp),
-  KEY idx_card_time (card_id, txn_timestamp)
+  KEY idx_user_card_time (user_id, card_id, txn_timestamp)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC
 PARTITION BY RANGE (YEAR(txn_timestamp)) (
   PARTITION p_pre2000 VALUES LESS THAN (2000),
