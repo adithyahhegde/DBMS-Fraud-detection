@@ -74,3 +74,12 @@ The source fraud label `Is Fraud?` is used only for retrospective dataset profil
 ## Reproducibility artifacts
 
 The seven workflow pages linked above retain per-configuration artifacts. The consolidated run-level table is stored as `verified_benchmark_run_summaries_v0.11.csv` in the research Library. Preserve `summary.json`, `latencies.csv`, `concurrent_latencies.csv` and `explain_analyze.txt` when reproducing or extending the experiment.
+
+
+## Follow-up concurrency instrumentation (post runs 17–23)
+
+The original seven-run results above remain unchanged. Their query samples were collected while a 50,000-row insert thread was active, but the original artifacts did not record per-query and writer start/end timestamps. Therefore, those observations cannot establish which individual query samples actually overlapped the insert transaction.
+
+A follow-up harness revision now records monotonic nanosecond start/end timestamps for each sampled query and the writer transaction. After the writer thread joins, each query interval is compared with the writer interval; only intersecting intervals are counted as verified overlaps. The new summary reports total samples, verified-overlap sample count and percentage, plus p50/p95 for the overlapping subset separately from all samples. These fields will be available only in workflow runs using the revised script. Do not retroactively describe runs 17–25 as timestamp-verified concurrency evidence.
+
+The workflow trigger is also restricted to changes under `.github/workflows/mysql-benchmark.yml` and `scripts/**`, preventing manuscript, result-summary and other documentation-only commits from launching another full benchmark matrix.
