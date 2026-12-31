@@ -31,6 +31,8 @@ python scripts/audit_dataset.py --csv /path/to/card_transaction.v1.csv --out aud
 python scripts/run_benchmark.py --csv /path/to/card_transaction.v1.csv --config baseline --password YOUR_PASSWORD
 \`\`\`
 
+The import driver explicitly enables MySQL's server-side `local_infile` setting before issuing `LOAD DATA LOCAL INFILE`. The card-history query and supporting index use the composite `(user_id, card_id, txn_timestamp)` key because the audited `Card` values repeat across users. These corrections are part of the current research branch; benchmark results must be taken only from a workflow run whose commit includes them.
+
 ## Workloads and outputs
 
 - Recent-card transaction count over a time window;
