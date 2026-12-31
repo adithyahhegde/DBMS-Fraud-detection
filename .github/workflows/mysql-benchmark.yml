@@ -40,9 +40,6 @@ jobs:
             (cd ibm-tabformer && git lfs pull --include="data/credit_card/**")
             SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tgz' -print -quit)"
             if [ -z "$SOURCE_TGZ" ]; then SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tar.gz' -print -quit)"; fi
-            if [ -z "$SOURCE_TGZ" ]; then
-              SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tar.gz' -print -quit)"
-            fi)"
             SOURCE_CSV="$(find ibm-tabformer/data/credit_card -type f -name 'card_transaction.v1.csv' -print -quit)"
             if [ -n "$SOURCE_TGZ" ]; then
               cp "$SOURCE_TGZ" data/transactions.tgz
