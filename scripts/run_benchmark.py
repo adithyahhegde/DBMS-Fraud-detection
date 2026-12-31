@@ -41,6 +41,8 @@ def ddl(table, indexed, partitioned):
 
 def run_load(conn, table, csv_path):
     cur = conn.cursor()
+    # MySQL 8.4 disables LOCAL INFILE by default; enable it explicitly for this isolated benchmark service.
+    cur.execute("SET GLOBAL local_infile = ON")
     cur.execute("SET @row_no = 0")
     p = str(Path(csv_path).resolve()).replace("\\", "\\\\").replace("'", "\\'")
     sql = f"""
