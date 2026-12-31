@@ -62,7 +62,7 @@ The batch-insert rates are single-batch observations and varied across runs. The
 - The time windows are anchored to the dataset's maximum timestamp.
 - The two workflow executions are repeatability checks, not enough independent runs for formal statistical inference.
 - GitHub-hosted runner hardware is virtualised and exact CPU, memory and storage allocations were not recorded.
-- The concurrency test inserts one 50,000-row batch while a small number of screening queries are sampled. It does not represent a sustained multi-client transaction stream.
+- The concurrency test inserts one 50,000-row batch while a small number of screening queries are sampled. The writer can finish while a long query is executing, and per-query start/end timestamps were not recorded; therefore overlap for each recorded query cannot be verified. It does not represent a sustained multi-client transaction stream.
 - No CPU, RAM or disk utilization profile was captured.
 - The dataset is synthetic. The benchmark does not establish production banking performance or fraud-detection accuracy.
 
