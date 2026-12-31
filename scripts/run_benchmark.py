@@ -163,16 +163,17 @@ def main():
             query_start_ns=time.perf_counter_ns()
             latency=timed_query(conn,sql,params)
             query_end_ns=time.perf_counter_ns()
-            writer_start_ns=writer_timing.get("start_ns")
-            writer_end_ns=writer_timing.get("end_ns")
-            overlap=(writer_start_ns is not None and writer_end_ns is not None and
-                     query_start_ns < writer_end_ns and query_end_ns > writer_start_ns)
             concurrent_latencies.append({"config":args.config,"workload":name,"latency_ms":latency,
-                "query_start_ns":query_start_ns,"query_end_ns":query_end_ns,
-                "writer_start_ns":writer_start_ns,"writer_end_ns":writer_end_ns,
-                "writer_overlap":overlap})
+                "query_start_ns":query_start_ns,"query_end_ns":query_end_ns})
         th.join(timeout=0.2)
     th.join()
+    writer_start_ns=writer_timing.get("start_ns")
+    writer_end_ns=writer_timing.get("end_ns")
+    for sample in concurrent_latencies:
+        sample["writer_start_ns"]=writer_start_ns
+        sample["writer_end_ns"]=writer_end_ns
+        sample["writer_overlap"]=(writer_start_ns is not None and writer_end_ns is not None and
+            sample["query_start_ns"] < writer_end_ns and sample["query_end_ns"] > writer_start_ns)
     cur=conn.cursor(); cur.execute("DROP TABLE IF EXISTS benchmark_stage")
     cur.execute("SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_reads','Innodb_rows_read','Handler_read_rnd_next')")
     status_after={k:int(v) for k,v in cur.fetchall()}
