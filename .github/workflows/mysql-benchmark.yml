@@ -1,0 +1,119 @@
+name: MySQL TabFormer benchmark
+
+on:
+  push:
+    branches: [research/mysql-benchmark]
+  workflow_dispatch:
+    inputs:
+      dataset_url:
+        description: "Direct IBM TabFormer download URL"
+        required: true
+        default: "https://ibm.box.com/v/tabformer-data?download=1"
+      repeats:
+        description: "Measured repetitions per workload"
+        required: true
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download original IBM TabFormer archive
+        env:
+          DATASET_URL: \${{ inputs.dataset_url || 'https://ibm.box.com/v/tabformer-data?download=1' }}
+        run: |
+          mkdir -p data
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 30 "$DATASET_URL" -o data/transactions.tgz
+          gzip -t data/transactions.tgz
+          tar -xzf data/transactions.tgz -C data
+      - name: Locate CSV and audit dataset
+        run: |
+          CSV_PATH="$(find data -type f -name 'card_transaction.v1.csv' -print -quit)"
+          test -n "$CSV_PATH"
+          python scripts/audit_dataset.py --csv "$CSV_PATH" --out audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tabformer-source-and-audit
+          path: |
+            data/transactions.tgz
+            audit.json
+          retention-days: 14
+
+  benchmark:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        config: [baseline, indexed, partitioned, combined]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: fraud_bench
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install mysql-connector-python
+      - uses: actions/download-artifact@v4
+        with:
+          name: tabformer-source-and-audit
+          path: input
+      - name: Extract dataset
+        run: |
+          mkdir -p data
+          tar -xzf input/data/transactions.tgz -C data
+          CSV_PATH="$(find data -type f -name 'card_transaction.v1.csv' -print -quit)"
+          test -n "$CSV_PATH"
+          echo "CSV_PATH=$CSV_PATH" >> "$GITHUB_ENV"
+      - name: Run MySQL benchmark
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+          REPEATS: \${{ inputs.repeats || '10' }}
+        run: |
+          python scripts/run_benchmark.py --csv "$CSV_PATH" --config "\${{ matrix.config }}" --host "$MYSQL_HOST" --password "$MYSQL_PASSWORD" --repeats "$REPEATS" --out "results/\${{ matrix.config }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-\${{ matrix.config }}
+          path: results/\${{ matrix.config }}
+          retention-days: 30
+
+  aggregate:
+    needs: benchmark
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: benchmark-*
+          path: artifacts
+          merge-multiple: false
+      - name: Aggregate successful configuration outputs
+        run: python scripts/aggregate_results.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tabformer-mysql-benchmark-results
+          path: |
+            combined_results.csv
+            artifacts/
+          retention-days: 90
