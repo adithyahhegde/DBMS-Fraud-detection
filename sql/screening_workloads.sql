@@ -2,10 +2,12 @@
 -- Bind the question-mark parameters through a prepared statement.
 -- Is Fraud? / is_fraud is intentionally absent from all online screening predicates.
 
--- W1: Card velocity in a recent time window.
+-- W1: Card velocity for a user-card pair in a recent time window.
+-- Card is not globally unique in the audited source data.
 SELECT COUNT(*)
 FROM transactions
-WHERE card_id = ?
+WHERE user_id = ?
+  AND card_id = ?
   AND txn_timestamp >= ?
   AND txn_timestamp < ?;
 
