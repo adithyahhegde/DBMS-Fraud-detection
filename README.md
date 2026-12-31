@@ -51,8 +51,8 @@ The current workflow passes 100 measured repetitions per workload after one warm
 - IBM TabFormer is synthetic data; it is not a live payment-network trace.
 - Query patterns are controlled screening workloads, not a validated fraud model.
 - The benchmark uses one `(user_id, card_id)` pair and one MCC selected deterministically from the source ordering for repeatability.
-- The concurrent insert test uses a single 50,000-row batch; its query samples must be interpreted as a limited concurrency observation.
-- The exact duplicate-row count is not included in the first-pass audit.
+- The concurrent insert test uses a single 50,000-row batch; run 26 verified timestamp overlap for 13 of 18 sampled query intervals, but the sample is too small for stable concurrent p95/p99 estimates.
+- The independent exact-duplicate audit found 66 duplicate rows beyond their first occurrences (66 duplicate pairs; approximately 0.00027%); these were retained. No deduplication sensitivity test has been performed.
 - GitHub-hosted runner hardware is virtualised and may vary; conclusions must be limited to the observed environment.
 - Results must not be described as real-world bank fraud-detection performance.
 
@@ -62,7 +62,11 @@ The IBM Git LFS retrieval completed in GitHub Actions and the archive passed gzi
 
 The streaming audit read **24,386,900 transaction rows** and found **15 raw CSV columns**. The header exactly matched the source-column names read by IBM's preprocessing implementation. The label column contained 29,757 `Yes` and 24,357,143 `No` values (0.1220% Yes among labelled rows). There were 2,000 distinct user IDs, 9 distinct card ordinal values, and 6,139 distinct user-card pairs. The `Card` value is not globally unique; card-specific screening must therefore filter by both `User` and `Card`. No invalid amount or timestamp rows were counted by the first-pass parser. Blank values were present in `Errors?` (23,998,469), `Merchant State` (2,720,821), and `Zip` (2,878,135). The amount range was -500.00 to 12,390.50, with a parser-derived mean of 43.6340. The observed timestamp range was 1991-01-02 07:10 through 2020-02-28 23:58.
 
-These are audit outputs from the retrieved archive, not a claim that every value is semantically valid. Exact duplicate rows were not measured. The repository README's 12-field description refers to the model-ready dataset representation; the retrieved source CSV has 15 columns. The IBM preprocessing code should be cited when explaining this raw-to-model-ready distinction. The dataset's separate redistribution/licence terms have not yet been established; the source-code repository licence must not be treated as proof of dataset licensing.
+The first-pass audit did not measure exact duplicates. A subsequent independent exact-record audit found 66 duplicate rows beyond their first occurrences; those rows were retained in the benchmark imports. These are audit outputs from the retrieved archive, not a claim that every value is semantically valid.
+
+The repository README describes 12 fields, while the downloaded raw CSV has 15 columns. IBM's `dataset/card.py` explains the model-ready transformation: it combines Year, Month, Day and Time into Timestamp, applies a log transform to Amount after flooring values below 1 to 1, encodes categorical fields, quantizes Timestamp and Amount, and selects 12 fields for model input. The MySQL benchmark imports the raw transaction fields instead of substituting this model-ready representation. See the [IBM preprocessing implementation](https://github.com/IBM-Labs/TabFormer/blob/main/dataset/card.py).
+
+The dataset's separate redistribution/licence terms have not yet been established; the source-code repository licence must not be treated as proof of dataset licensing.
 
 ## Dataset provenance
 
@@ -72,7 +76,8 @@ Original paper: Padhi et al. (2021), *Tabular Transformers for Modeling Multivar
 
 Benchmark harness added in the `research/mysql-benchmark` branch. The workflow is also registered on the default branch so pushes to the research branch can execute it.
 
-
 ## Verified comparative results
 
-The corrected comparative benchmark completed in two workflow executions. The run-level percentile ranges, execution-plan observations, loading and batch-insert throughput, storage measurements, and limitations are documented in [results/verified_benchmark_summary.md](results/verified_benchmark_summary.md). See [workflow run 17](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions/runs/52926313658) and [workflow run 19](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions/runs/52931992712) for the original artifacts.
+Seven corrected GitHub Actions executions (runs 17–23) completed the four-configuration comparison using the same benchmark-script revision. Run 26 separately validated all four configurations with timestamp-based query/writer overlap instrumentation; it is not pooled into the seven-run series because the script revision changed.
+
+The run-level percentile ranges, execution-plan observations, loading and batch-insert throughput, storage measurements, and run-26 overlap results are documented in [results/verified_benchmark_summary.md](results/verified_benchmark_summary.md). See [workflow runs 17–23](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions) and [workflow run 26](https://github.com/adithyahhegde/DBMS-Fraud-detection/actions/runs/52963738307).
