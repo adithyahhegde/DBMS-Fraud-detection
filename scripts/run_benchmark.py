@@ -133,7 +133,7 @@ def main():
         cur=conn.cursor(); cur.execute("EXPLAIN ANALYZE "+sql,params); explain[name]=str(cur.fetchone()[0]); cur.close()
     cur=conn.cursor(); cur.execute("DROP TABLE IF EXISTS benchmark_stage")
     cur.execute(f"CREATE TABLE benchmark_stage LIKE {table}")
-    cur.execute(f"INSERT INTO benchmark_stage SELECT * FROM {table} ORDER BY source_row_no LIMIT 5000")
+    cur.execute(f"INSERT INTO benchmark_stage SELECT * FROM {table} ORDER BY source_row_no LIMIT 50000")
     conn.commit(); cur.close()
     writer_result={}; writer_error=[]
     def writer():
