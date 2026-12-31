@@ -137,23 +137,40 @@ def main():
     cur.execute(f"CREATE TABLE benchmark_stage LIKE {table}")
     cur.execute(f"INSERT INTO benchmark_stage SELECT * FROM {table} ORDER BY source_row_no LIMIT 50000")
     conn.commit(); cur.close()
-    writer_result={}; writer_error=[]
+    writer_result={}; writer_error=[]; writer_timing={}
     def writer():
+        wc=None
         try:
-            wc=connect(args); wcur=wc.cursor(); t0=time.perf_counter()
+            wc=connect(args); wcur=wc.cursor()
+            writer_timing["start_ns"]=time.perf_counter_ns()
             wcur.execute(f"""INSERT INTO {table}
               SELECT source_row_no + 100000000000, user_id, card_id, txn_timestamp, amount,
                      use_chip, merchant_name, merchant_city, merchant_state, zip_code, mcc,
                      error_code, is_fraud FROM benchmark_stage""")
-            wc.commit(); elapsed=time.perf_counter()-t0
+            wc.commit()
+            writer_timing["end_ns"]=time.perf_counter_ns()
+            elapsed=(writer_timing["end_ns"]-writer_timing["start_ns"])/1_000_000_000
             writer_result.update({"rows":wcur.rowcount,"elapsed_seconds":elapsed,
                                   "rows_per_second":wcur.rowcount/elapsed if elapsed else None})
             wcur.close(); wc.close()
-        except Exception as e: writer_error.append(str(e))
+        except Exception as e:
+            writer_timing["end_ns"]=time.perf_counter_ns()
+            writer_error.append(str(e))
+            if wc is not None: wc.close()
     th=threading.Thread(target=writer); th.start(); concurrent_latencies=[]
     while th.is_alive():
         for name,(sql,params) in queries.items():
-            concurrent_latencies.append({"config":args.config,"workload":name,"latency_ms":timed_query(conn,sql,params)})
+            query_start_ns=time.perf_counter_ns()
+            latency=timed_query(conn,sql,params)
+            query_end_ns=time.perf_counter_ns()
+            writer_start_ns=writer_timing.get("start_ns")
+            writer_end_ns=writer_timing.get("end_ns")
+            overlap=(writer_start_ns is not None and writer_end_ns is not None and
+                     query_start_ns < writer_end_ns and query_end_ns > writer_start_ns)
+            concurrent_latencies.append({"config":args.config,"workload":name,"latency_ms":latency,
+                "query_start_ns":query_start_ns,"query_end_ns":query_end_ns,
+                "writer_start_ns":writer_start_ns,"writer_end_ns":writer_end_ns,
+                "writer_overlap":overlap})
         th.join(timeout=0.2)
     th.join()
     cur=conn.cursor(); cur.execute("DROP TABLE IF EXISTS benchmark_stage")
@@ -168,21 +185,26 @@ def main():
           "mean_ms":statistics.mean(vals)})
     concurrent_summary={}
     for name in queries:
-        vals=[r["latency_ms"] for r in concurrent_latencies if r["workload"]==name]
-        concurrent_summary[name]={"n":len(vals),"p50_ms":percentile(vals,.50),"p95_ms":percentile(vals,.95)}
+        rows=[r for r in concurrent_latencies if r["workload"]==name]
+        vals=[r["latency_ms"] for r in rows]
+        overlap_vals=[r["latency_ms"] for r in rows if r["writer_overlap"]]
+        concurrent_summary[name]={"sample_n":len(vals),"overlap_n":len(overlap_vals),
+          "overlap_pct":(100*len(overlap_vals)/len(vals)) if vals else None,
+          "all_sample_p50_ms":percentile(vals,.50),"all_sample_p95_ms":percentile(vals,.95),
+          "overlap_p50_ms":percentile(overlap_vals,.50),"overlap_p95_ms":percentile(overlap_vals,.95)}
     result={"config":args.config,"rows_loaded":row_count,"final_rows_after_concurrent_insert":final_count,
       "min_timestamp":str(min_ts),"max_timestamp":str(max_ts),"load_seconds":load_s,
       "load_rows_per_second":row_count/load_s if load_s else None,"user_id_used":user_id,"card_id_used":card_id,"mcc_used":mcc,
       "repeats_per_workload":args.repeats,"table_data_length_bytes":data_length,
       "table_index_length_bytes":index_length,"query_summary":summaries,
-      "concurrent_query_summary":concurrent_summary,"concurrent_insert":writer_result,
+      "concurrent_query_summary":concurrent_summary,"writer_timing_ns":writer_timing,"concurrent_insert":writer_result,
       "concurrent_insert_error":writer_error,"innodb_status_before":status_before,"innodb_status_after":status_after}
     c2=connect(args); c2cur=c2.cursor(); c2cur.execute("SELECT VERSION()"); result["mysql_version"]=c2cur.fetchone()[0]; c2cur.close(); c2.close()
     (out/"summary.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
     with (out/"latencies.csv").open("w",newline="",encoding="utf-8") as f:
         w=csv.DictWriter(f,fieldnames=["config","workload","run","latency_ms"]); w.writeheader(); w.writerows(latency_rows)
     with (out/"concurrent_latencies.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=["config","workload","latency_ms"]); w.writeheader(); w.writerows(concurrent_latencies)
+        w=csv.DictWriter(f,fieldnames=["config","workload","latency_ms","query_start_ns","query_end_ns","writer_start_ns","writer_end_ns","writer_overlap"]); w.writeheader(); w.writerows(concurrent_latencies)
     (out/"explain_analyze.txt").write_text("\n\n".join(f"## {k}\n{v}" for k,v in explain.items()),encoding="utf-8")
     print(json.dumps(result,indent=2))
 if __name__ == "__main__": main()

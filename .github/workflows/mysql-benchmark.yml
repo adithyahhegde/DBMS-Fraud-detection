@@ -3,6 +3,9 @@ name: MySQL TabFormer benchmark
 on:
   push:
     branches: [research/mysql-benchmark]
+    paths:
+      - ".github/workflows/mysql-benchmark.yml"
+      - "scripts/**"
   workflow_dispatch:
     inputs:
       dataset_url:
