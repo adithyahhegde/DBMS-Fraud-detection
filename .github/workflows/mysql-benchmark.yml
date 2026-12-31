@@ -38,7 +38,10 @@ jobs:
             git lfs install
             GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 https://github.com/IBM/TabFormer ibm-tabformer
             (cd ibm-tabformer && git lfs pull --include="data/credit_card/**")
-            SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f \\( -name '*.tgz' -o -name '*.tar.gz' \\) -print -quit)"
+            SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tgz' -print -quit
+            if [ -z "$SOURCE_TGZ" ]; then
+              SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f -name '*.tar.gz' -print -quit)"
+            fi)"
             SOURCE_CSV="$(find ibm-tabformer/data/credit_card -type f -name 'card_transaction.v1.csv' -print -quit)"
             if [ -n "$SOURCE_TGZ" ]; then
               cp "$SOURCE_TGZ" data/transactions.tgz
@@ -48,7 +51,7 @@ jobs:
               tar -czf data/transactions.tgz -C data card_transaction.v1.csv
             else
               echo "Could not find the TabFormer CSV or archive after Git LFS pull."
-              find ibm-tabformer/data/credit_card -maxdepth 2 -type f -printf '%p %s bytes\\n'
+              find ibm-tabformer/data/credit_card -maxdepth 2 -type f -print
               exit 1
             fi
           fi
