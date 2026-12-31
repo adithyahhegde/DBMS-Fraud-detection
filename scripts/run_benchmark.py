@@ -15,7 +15,7 @@ def connect(a):
         allow_local_infile=True, connection_timeout=30)
 
 def ddl(table, indexed, partitioned):
-    secondary = ", KEY idx_card_time (card_id, txn_timestamp)" if indexed else ""
+    secondary = ", KEY idx_user_card_time (user_id, card_id, txn_timestamp)" if indexed else ""
     partition = ""
     if partitioned:
         partition = "\nPARTITION BY RANGE (YEAR(txn_timestamp)) (\n  " + ",\n  ".join(PARTITIONS) + "\n)"
@@ -78,7 +78,7 @@ def run_load(conn, table, csv_path):
 
 def query_definitions(table, card_id, mcc, start_30, start_7, end):
     return {
-        "card_velocity_30d": (f"SELECT COUNT(*) FROM {table} WHERE card_id=%s AND txn_timestamp >= %s AND txn_timestamp < %s", (card_id, start_30, end)),
+        "card_velocity_30d": (f"SELECT COUNT(*) FROM {table} WHERE user_id=%s AND card_id=%s AND txn_timestamp >= %s AND txn_timestamp < %s", (user_id, card_id, start_30, end)),
         "high_amount_7d": (f"SELECT COUNT(*) FROM {table} WHERE amount >= %s AND txn_timestamp >= %s AND txn_timestamp < %s", (500.00, start_7, end)),
         "mcc_activity_30d": (f"SELECT COUNT(*) FROM {table} WHERE mcc=%s AND txn_timestamp >= %s AND txn_timestamp < %s", (mcc, start_30, end))
     }
@@ -114,7 +114,7 @@ def main():
     cur.execute(f"DROP TABLE IF EXISTS {table}"); cur.execute(ddl(table,indexed,partitioned)); conn.commit(); cur.close()
     load_s, row_count, min_ts, max_ts = run_load(conn,table,args.csv)
     cur = conn.cursor(); cur.execute(f"ANALYZE TABLE {table}"); cur.fetchall()
-    cur.execute(f"SELECT card_id FROM {table} ORDER BY source_row_no LIMIT 1"); card_id = cur.fetchone()[0]
+    cur.execute(f"SELECT user_id, card_id FROM {table} ORDER BY source_row_no LIMIT 1"); user_id, card_id = cur.fetchone()
     cur.execute(f"SELECT mcc FROM {table} WHERE mcc IS NOT NULL ORDER BY source_row_no LIMIT 1")
     mcc_row = cur.fetchone(); mcc = mcc_row[0] if mcc_row else 5411
     cur.execute("SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_reads','Innodb_rows_read','Handler_read_rnd_next')")
@@ -172,7 +172,7 @@ def main():
         concurrent_summary[name]={"n":len(vals),"p50_ms":percentile(vals,.50),"p95_ms":percentile(vals,.95)}
     result={"config":args.config,"rows_loaded":row_count,"final_rows_after_concurrent_insert":final_count,
       "min_timestamp":str(min_ts),"max_timestamp":str(max_ts),"load_seconds":load_s,
-      "load_rows_per_second":row_count/load_s if load_s else None,"card_id_used":card_id,"mcc_used":mcc,
+      "load_rows_per_second":row_count/load_s if load_s else None,"user_id_used":user_id,"card_id_used":card_id,"mcc_used":mcc,
       "repeats_per_workload":args.repeats,"table_data_length_bytes":data_length,
       "table_index_length_bytes":index_length,"query_summary":summaries,
       "concurrent_query_summary":concurrent_summary,"concurrent_insert":writer_result,
