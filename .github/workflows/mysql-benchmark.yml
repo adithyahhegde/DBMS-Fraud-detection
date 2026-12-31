@@ -12,7 +12,7 @@ on:
       repeats:
         description: "Measured repetitions per workload"
         required: true
-        default: "10"
+        default: "100"
 
 permissions:
   contents: read
@@ -110,7 +110,7 @@ jobs:
         env:
           MYSQL_HOST: 127.0.0.1
           MYSQL_PASSWORD: root
-          REPEATS: ${{ inputs.repeats || '10' }}
+          REPEATS: ${{ inputs.repeats || '100' }}
         run: |
           python scripts/run_benchmark.py --csv "$CSV_PATH" --config "${{ matrix.config }}" --host "$MYSQL_HOST" --password "$MYSQL_PASSWORD" --repeats "$REPEATS" --out "results/${{ matrix.config }}"
       - uses: actions/upload-artifact@v4
