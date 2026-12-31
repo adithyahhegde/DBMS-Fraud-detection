@@ -44,7 +44,7 @@ The import driver explicitly enables MySQL's server-side `local_infile` setting 
 - concurrent insert throughput and query latency;
 - table data/index size and selected InnoDB status counters.
 
-The current workflow uses ten measured repetitions per workload after a warm-up. These are experimental observations from GitHub-hosted virtual machines, not claims about production bank infrastructure. Record the runner image and MySQL patch version from the run logs.
+The current workflow uses 100 measured repetitions per workload after a warm-up. These are experimental observations from GitHub-hosted virtual machines, not claims about production bank infrastructure. Record the runner image and MySQL patch version from the run logs.
 
 ## Important limitations
 
