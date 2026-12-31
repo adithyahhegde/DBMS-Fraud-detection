@@ -76,7 +76,7 @@ def run_load(conn, table, csv_path):
     cur.close()
     return elapsed, count, min_ts, max_ts
 
-def query_definitions(table, card_id, mcc, start_30, start_7, end):
+def query_definitions(table, user_id, card_id, mcc, start_30, start_7, end):
     return {
         "card_velocity_30d": (f"SELECT COUNT(*) FROM {table} WHERE user_id=%s AND card_id=%s AND txn_timestamp >= %s AND txn_timestamp < %s", (user_id, card_id, start_30, end)),
         "high_amount_7d": (f"SELECT COUNT(*) FROM {table} WHERE amount >= %s AND txn_timestamp >= %s AND txn_timestamp < %s", (500.00, start_7, end)),
@@ -124,7 +124,7 @@ def main():
     index_length = int(st[8] or 0) if st else None
     cur.close()
     end = max_ts + timedelta(seconds=1); start_30 = max_ts - timedelta(days=30); start_7 = max_ts - timedelta(days=7)
-    queries = query_definitions(table,card_id,mcc,start_30,start_7,end)
+    queries = query_definitions(table,user_id,card_id,mcc,start_30,start_7,end)
     latency_rows = []
     for name,(sql,params) in queries.items():
         timed_query(conn,sql,params)
