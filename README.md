@@ -48,7 +48,7 @@ The current workflow uses ten measured repetitions per workload after a warm-up.
 
 - IBM TabFormer is synthetic data; it is not a live payment-network trace.
 - Query patterns are controlled screening workloads, not a validated fraud model.
-- The benchmark uses one card ID and one MCC selected deterministically from the source ordering for repeatability.
+- The benchmark uses one `(user_id, card_id)` pair and one MCC selected deterministically from the source ordering for repeatability.
 - The exact duplicate-row count is not included in the first-pass audit.
 - GitHub-hosted runner hardware is virtualised and may vary; conclusions must be limited to the observed environment.
 - Results must not be described as real-world bank fraud-detection performance.
@@ -57,7 +57,7 @@ The current workflow uses ten measured repetitions per workload after a warm-up.
 
 The IBM Git LFS retrieval completed in GitHub Actions and the archive passed gzip/tar extraction. The downloaded `transactions.tgz` was 278,576,638 bytes (SHA-256: `e9f589a0958f40d60f81b1a2e8428db86e00c05755caf44fb055827976c0efa2`). It contained `card_transaction.v1.csv`, with an uncompressed size of 2,354,626,737 bytes.
 
-The streaming audit read **24,386,900 transaction rows** and found **15 raw CSV columns**. The header exactly matched the source-column names read by IBM's preprocessing implementation. The label column contained 29,757 `Yes` and 24,357,143 `No` values (0.1220% Yes among labelled rows). There were 2,000 distinct user IDs, 9 distinct card IDs, and 6,139 distinct user-card pairs. No invalid amount or timestamp rows were counted by the first-pass parser. Blank values were present in `Errors?` (23,998,469), `Merchant State` (2,720,821), and `Zip` (2,878,135). The amount range was -500.00 to 12,390.50, with a parser-derived mean of 43.6340. The observed timestamp range was 1991-01-02 07:10 through 2020-02-28 23:58.
+The streaming audit read **24,386,900 transaction rows** and found **15 raw CSV columns**. The header exactly matched the source-column names read by IBM's preprocessing implementation. The label column contained 29,757 `Yes` and 24,357,143 `No` values (0.1220% Yes among labelled rows). There were 2,000 distinct user IDs, 9 distinct card ordinal values, and 6,139 distinct user-card pairs. The `Card` value is not globally unique; card-specific screening must therefore filter by both `User` and `Card`. No invalid amount or timestamp rows were counted by the first-pass parser. Blank values were present in `Errors?` (23,998,469), `Merchant State` (2,720,821), and `Zip` (2,878,135). The amount range was -500.00 to 12,390.50, with a parser-derived mean of 43.6340. The observed timestamp range was 1991-01-02 07:10 through 2020-02-28 23:58.
 
 These are audit outputs from the retrieved archive, not a claim that every value is semantically valid. Exact duplicate rows were not measured. The repository README's 12-field description refers to the model-ready dataset representation; the retrieved source CSV has 15 columns. The IBM preprocessing code should be cited when explaining this raw-to-model-ready distinction. The dataset's separate redistribution/licence terms have not yet been established; the source-code repository licence must not be treated as proof of dataset licensing.
 
