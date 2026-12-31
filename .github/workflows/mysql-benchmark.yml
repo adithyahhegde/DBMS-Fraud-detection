@@ -28,9 +28,31 @@ jobs:
           DATASET_URL: ${{ inputs.dataset_url || 'https://ibm.box.com/v/tabformer-data?download=1' }}
         run: |
           mkdir -p data
-          curl -fL --retry 5 --retry-all-errors --connect-timeout 30 "$DATASET_URL" -o data/transactions.tgz
-          gzip -t data/transactions.tgz
-          tar -xzf data/transactions.tgz -C data
+          # Box's public viewer URL may return an HTML preview rather than the archive.
+          if curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$DATASET_URL" -o data/transactions.tgz && gzip -t data/transactions.tgz; then
+            tar -xzf data/transactions.tgz -C data
+          else
+            rm -f data/transactions.tgz
+            sudo apt-get update -qq
+            sudo apt-get install -y git-lfs
+            git lfs install
+            GIT_LFS_SKIP_SMUDGE=1 git clone --depth=1 https://github.com/IBM/TabFormer ibm-tabformer
+            (cd ibm-tabformer && git lfs pull --include="data/credit_card/**")
+            SOURCE_TGZ="$(find ibm-tabformer/data/credit_card -type f \\( -name '*.tgz' -o -name '*.tar.gz' \\) -print -quit)"
+            SOURCE_CSV="$(find ibm-tabformer/data/credit_card -type f -name 'card_transaction.v1.csv' -print -quit)"
+            if [ -n "$SOURCE_TGZ" ]; then
+              cp "$SOURCE_TGZ" data/transactions.tgz
+              tar -xzf data/transactions.tgz -C data
+            elif [ -n "$SOURCE_CSV" ]; then
+              cp "$SOURCE_CSV" data/card_transaction.v1.csv
+              tar -czf data/transactions.tgz -C data card_transaction.v1.csv
+            else
+              echo "Could not find the TabFormer CSV or archive after Git LFS pull."
+              find ibm-tabformer/data/credit_card -maxdepth 2 -type f -printf '%p %s bytes\\n'
+              exit 1
+            fi
+          fi
+          test -f data/card_transaction.v1.csv
       - name: Locate CSV and audit dataset
         run: |
           CSV_PATH="$(find data -type f -name 'card_transaction.v1.csv' -print -quit)"
@@ -96,10 +118,11 @@ jobs:
           name: benchmark-${{ matrix.config }}
           path: results/${{ matrix.config }}
           retention-days: 30
+          if-no-files-found: ignore
 
   aggregate:
-    needs: benchmark
-    if: always()
+    needs: [prepare, benchmark]
+    if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
