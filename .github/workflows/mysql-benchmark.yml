@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download original IBM TabFormer archive
         env:
-          DATASET_URL: \${{ inputs.dataset_url || 'https://ibm.box.com/v/tabformer-data?download=1' }}
+          DATASET_URL: ${{ inputs.dataset_url || 'https://ibm.box.com/v/tabformer-data?download=1' }}
         run: |
           mkdir -p data
           curl -fL --retry 5 --retry-all-errors --connect-timeout 30 "$DATASET_URL" -o data/transactions.tgz
@@ -87,14 +87,14 @@ jobs:
         env:
           MYSQL_HOST: 127.0.0.1
           MYSQL_PASSWORD: root
-          REPEATS: \${{ inputs.repeats || '10' }}
+          REPEATS: ${{ inputs.repeats || '10' }}
         run: |
-          python scripts/run_benchmark.py --csv "$CSV_PATH" --config "\${{ matrix.config }}" --host "$MYSQL_HOST" --password "$MYSQL_PASSWORD" --repeats "$REPEATS" --out "results/\${{ matrix.config }}"
+          python scripts/run_benchmark.py --csv "$CSV_PATH" --config "${{ matrix.config }}" --host "$MYSQL_HOST" --password "$MYSQL_PASSWORD" --repeats "$REPEATS" --out "results/${{ matrix.config }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: benchmark-\${{ matrix.config }}
-          path: results/\${{ matrix.config }}
+          name: benchmark-${{ matrix.config }}
+          path: results/${{ matrix.config }}
           retention-days: 30
 
   aggregate:
